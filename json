@@ -1,92 +1,92 @@
-{"spider":"https://gitee.com/lwlxh/tvhome/raw/master/pg.jar",
-"sites":[
+{"蜘蛛":"https://gitee.com/lwlxh/tvhome/raw/master/pg.jar",
+"站点":[
 {
-            "key": "js豆瓣1",
-            "name": "🌈影视中心自动去广告",
-            "type": 3,
-            "api": "./lib/drpy2.min.js",
-            "ext": "./lib/douban.js",
-            "searchable": 0,
-            "quickSearch": 0,
-            "filterable": 0
+            "键":"js豆瓣1",
+            "名称":"🌈影视中心自动去广告",
+            "类型":3,
+            "api":"./lib/drpy2.min.js",
+            "外部":"./lib/douban.js",
+            "可搜索":0,
+            "快速搜索":0,
+            "可过滤":0
         },
         {
-            "key": "纽约影视",
-            "name": "🧿纽约┃蓝光",
-            "type": 3,
-            "api": "csp_XBPQ",
-            "jar": "https://gitee.com/lwlxh/tvhome/raw/master/o.jar",
-            "searchable": 1,
-            "quickSearch": 1,
-            "filterable": 1,
-            "ext": {
-              "图片": "data-src=\"&&\"",
-                "分类url": "https://www.nycvod.com/vodshow/1-----------/area/{area}/by/{by}/class/{class}/id/{cateId}/page/{catePg}/year/{year}.html",
-                "分类": "电影$1#剧集$2#动漫$4#综艺$3#短剧$50#伦理剧$8"
+            "键":"纽约影视",
+            "名称":"🧿纽约┃蓝光",
+            "类型":3,
+            "api":"csp_XBPQ",
+            "罐子":"https://gitee.com/lwlxh/tvhome/raw/master/o.jar",
+            "可搜索":1,
+            "快速搜索":1,
+            "可过滤":1,
+            "外部":{
+              "图片":"data-src=\"&&\"",
+                "分类url":"https://www.nycvod.com/vodshow/1-----------/area/{area}/by/{by}/class/{class}/id/{cateId}/page/{catePg}/year/{year}。超文本标记语言",
+                "分类":"电影$1#剧集$2#动漫$4#综艺$3#短剧$50#伦理剧$8"
             }
         },
         {
-            "key": "云影视",
-            "name": "🧿云播┃蓝光",
-            "type": 3,
-            "api": "csp_XBPQ",
-            "jar": "https://gitee.com/lwlxh/tvhome/raw/master/o.jar",
-            "searchable": 1,
-            "quickSearch": 1,
-            "filterable": 1,
-            "ext": {
-                "分类url": "https://xywkzs.com/show/1-----------/area/{area}/by/{by}/class/{class}/id/{cateId}/page/{catePg}/year/{year}",
-                "分类": "电影$1#剧集$2#动漫$4#综艺$3#伦理剧$lunli"
+            "键":"云影视",
+            "名称":"🧿云播┃蓝光",
+            "类型":3,
+            "api":"csp_XBPQ",
+            "罐子":"https://gitee.com/lwlxh/tvhome/raw/master/o.jar",
+            "可搜索":1,
+            "快速搜索":1,
+            "可过滤":1,
+            "外部":{
+                "分类url":"https://xywkzs.com/show/1-----------/area/{area}/by/{by}/class/{class}/id/{cateId}/page/{catePg}/year/{year}",
+                "分类":"电影$1#剧集$2#动漫$4#综艺$3#伦理剧$伦礼"
             }
         },
          {
-            "key": "时光影视",
-            "name": "🧿时光┃蓝光",
-            "type": 3,
-            "api": "csp_XBPQ",
-             "jar": "https://gitee.com/lwlxh/tvhome/raw/master/o.jar",
-            "searchable": 1,
-            "quickSearch": 1,
-            "filterable": 1,
-            "ext": {
-                "分类url": "https://www.time-chicken.com/vod/show/id/{cateId}/area/{area}/by/{by}/class/{class}/page/{catePg}/year/{year}.html",
-                "分类": "电影$1#电视剧$2#动漫$3#综艺$4#伦理$17"
+            "键":"时光影视",
+            "名称":"🧿时光┃蓝光",
+            "类型":3,
+            "api":"csp_XBPQ",
+             "罐子":"https://gitee.com/lwlxh/tvhome/raw/master/o.jar",
+            "可搜索":1,
+            "快速搜索":1,
+            "可过滤":1,
+            "外部":{
+                "分类url":"https://www.time-chicken.com/vod/show/id/{cateId}/area/{area}/by/{by}/class/{class}/page/{catePg}/year/{year}。超文本标记语言",
+                "分类":"电影$1#电视剧$2#动漫$3#综艺$4#伦理$17"
             }
         },
         {
-            "key": "雪梨影视",
-            "name": "🧿雪梨┃蓝光",
-            "type": 3,
-            "api": "csp_XBPQ",
-            "jar": "https://gitee.com/lwlxh/tvhome/raw/master/o.jar",
-            "searchable": 1,
-            "quickSearch": 1,
-            "filterable": 1,
-            "ext": {
-                "分类url": "https://www.7z5.net/vodshow/1-----------/area/{area}/by/{by}/class/{class}/id/{cateId}/page/{catePg}/year/{year}.html",
-                "分类": "电影$1#剧集$2#动漫$4#伦理剧$37"
+            "键":"雪梨影视",
+            "名称":"🧿雪梨┃蓝光",
+            "类型":3,
+            "api":"csp_XBPQ",
+            "罐子":"https://gitee.com/lwlxh/tvhome/raw/master/o.jar",
+            "可搜索":1,
+            "快速搜索":1,
+            "可过滤":1,
+            "外部":{
+                "分类url":"https://www.7z5.net/vodshow/1-----------/area/{area}/by/{by}/class/{class}/id/{cateId}/page/{catePg}/year/{year}。超文本标记语言",
+                "分类":"电影$1#剧集$2#动漫$4#伦理剧$37"
             }
         },
          {
-            "key": "68影视",
-            "name": "🧿68┃蓝光",
-            "type": 3,
-            "api": "csp_XBPQ",
-            "jar": "https://gitee.com/lwlxh/tvhome/raw/master/o.jar",
-            "searchable": 1,
-            "quickSearch": 1,
-            "filterable": 1,
-            "ext": {
-                "分类url": "https://www.jnyanyi.com/vodshow/1-----------/area/{area}/by/{by}/class/{class}/id/{cateId}/page/{catePg}/year/{year}.html",
-                "分类": "电影$1#剧集$2#动漫$4#综艺$3#伦理片$33"
+            "键":"68影视",
+            "名称":"🧿68┃蓝光",
+            "类型":3,
+            "api":"csp_XBPQ",
+            "罐子":"https://gitee.com/lwlxh/tvhome/raw/master/o.jar",
+            "可搜索":1,
+            "快速搜索":1,
+            "可过滤":1,
+            "外部":{
+                "分类url":"https://www.jnyanyi.com/vodshow/1-----------/area/{area}/by/{by}/class/{class}/id/{cateId}/page/{catePg}/year/{year}。超文本标记语言",
+                "分类":"电影$1#剧集$2#动漫$4#综艺$3#伦理片$33"
             }
         },
         {
-            "key": "家里蹲影视",
-            "name": "🧿家里蹲┃蓝光",
-            "type": 3,
-            "api": "csp_XBPQ",
-            "jar": "https://gitee.com/lwlxh/tvhome/raw/master/o.jar",
+            "键":"家里蹲影视",
+            "名称":"🧿家里蹲┃蓝光",
+            "类型":3,
+            "api":"csp_XBPQ",
+            "罐子":"https://gitee.com/lwlxh/tvhome/raw/master/o.jar",
             "searchable": 1,
             "quickSearch": 1,
             "filterable": 1,

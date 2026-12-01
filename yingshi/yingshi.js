@@ -29,7 +29,7 @@ const csdown = {
     searchNote: function(site) {
         if (site === 'hj') { return '在欢卷里搜片名，结果是网盘资源索引，没有在线播放'; }
         if (site === 'qw') { return '在七味里搜片名，详情里播放列表直接点播，磁力/网盘是资源索引'; }
-        if (site === 'yszzq') { return '在影视站长圈里搜片名，一次搜前 20 个站，结果直接点播'; }
+        if (site === 'yszzq') { return '在影视站长圈里搜片名，结果直接点播'; }
         if (site === 'kz') { return '在库库光影里搜片名，结果是网盘和磁力资源索引，没有在线播放'; }
         if (site === 'lz') { return '在量子资源里搜片名，结果直接点播'; }
         if (site === 'ngua') { return '在南瓜影视里搜片名，结果直接点播'; }
@@ -183,6 +183,8 @@ const csdown = {
                     if (res.blocked === 'sys') {
                         var webUrl = (site === 'hj') ? (M.HOST + '/index.php/vod/search/wd/' + encodeURIComponent(kw) + '.html') : (M.HOST + '/index.php/vod/search.html?wd=' + encodeURIComponent(kw));
                         d.push({title: '搜索被站方提示拦住了，点这里用浏览器打开', col_type: 'text_1', url: 'web://' + webUrl});
+                    } else if (res.blocked === 'verify' && res.verifyUrl) {
+                        d.push({title: '搜索要过站方验证，规则解不开验证码，点这里用浏览器打开搜索页', col_type: 'text_1', url: 'web://' + res.verifyUrl});
                     } else if (res.blocked === 'verify' && site === 'kz') {
                         d.push({title: '搜索被站方验证拦住了，点这里用浏览器打开', col_type: 'text_1', url: 'web://' + M.host() + '/father/search?q=' + encodeURIComponent(kw)});
                     } else {
@@ -197,9 +199,6 @@ const csdown = {
                         d.push({title: page === 1 ? '没搜到，换个词试试' : '没有更多了', col_type: 'text_center_1', url: 'javascript:;'});
                     } else {
                         M.wall(d, res.items, 'search');
-                    }
-                    if (res.summary) {
-                        d.push({title: res.summary, col_type: 'text_1', url: 'javascript:;'});
                     }
                     var isLast = false;
                     if (res.pages && res.pages > 0) { isLast = (page >= res.pages); }
@@ -2586,32 +2585,42 @@ qwFetch:function(url){
 },
 // ---- categories: parsed from the list page nav at runtime ----
 // Nav (original rule selectors): .over-auto > .content dl > a, excluding
-// 首页/留*. hrefs are /vt/{id}.html. Scope to the nav region when the
-// .over-auto marker exists (cut before the .pic-list wall), else scan
-// the whole page. Dedupe by href.
+// 首页/留*. hrefs are /vt/{id}.html. Robust: anchor text may contain
+// nested tags (clean the inner HTML instead of requiring pure text),
+// href may be single-quoted, and the region is never cut at .pic-list
+// (the nav may sit after the wall). If the .over-auto region yields
+// nothing, fall back to scanning the whole page for /vt/ links.
+// Category paths are exactly one segment under /vt/ ending in .html,
+// so /vt/1/page/2.html pager links are never picked up as categories.
+// Dedupe by href.
 parseCats:function(html){
   var out=[],seen={};
   var h=String(html||'');
-  var region=h;
+  var self=this;
+  function scan(region){
+    var rx=/<a\b[^>]*href=(["'])([^"']+)\1[^>]*>([\s\S]*?)<\/a>/g,m;
+    while((m=rx.exec(region))!==null){
+      var href=m[2];
+      var name=self.clean(m[3]);
+      if(!name){
+        var tm=m[0].match(/title=(["'])([^"']*)\1/);
+        if(tm){name=self.clean(tm[2]);}
+      }
+      if(!name||/首页|留/.test(name)){continue;}
+      if(href.indexOf('/vt/')<0){continue;}
+      var path=href;
+      var hi=href.indexOf('/vt/');
+      if(hi>=0){path=href.slice(hi);}
+      path=path.split('#')[0].split('?')[0];
+      if(!/^\/vt\/[^\/#?]+\.html$/.test(path)){continue;}
+      if(seen[path]){continue;}
+      seen[path]=1;
+      out.push({n:name,url:path});
+    }
+  }
   var oi=h.indexOf('over-auto');
-  if(oi>=0){
-    var tail=h.slice(oi);
-    var cut=tail.indexOf('pic-list');
-    region=cut>=0?tail.slice(0,cut):tail.slice(0,12000);
-  }
-  var rx=/<a[^>]*href="([^"]+)"[^>]*>([^<]*)<\/a>/g,m;
-  while((m=rx.exec(region))!==null){
-    var href=m[1],name=this.clean(m[2]);
-    if(!name||/首页|留/.test(name)){continue;}
-    if(href.indexOf('/vt/')<0){continue;}
-    var path=href;
-    var hi=href.indexOf('/vt/');
-    if(hi>=0){path=href.slice(hi);}
-    path=path.split('#')[0].split('?')[0];
-    if(seen[path]){continue;}
-    seen[path]=1;
-    out.push({n:name,url:path});
-  }
+  if(oi>=0){scan(h.slice(oi));}
+  if(!out.length){scan(h);}
   return out;
 },
 // ---- list cards: .pic-list li ----
@@ -3043,6 +3052,16 @@ searchFor:function(kw,page){
   var path='/vs/'+encodeURIComponent(kw)+'----------'+page+'---.html';
   var html=this.qwGet(path);
   if(!html){return {items:[],total:0,pages:1,hasNext:false,blocked:this._blocked==='cf'?'cf':'empty'};}
+  // Search verification page: the original rule's searchFind checked
+  // html.includes('安全验证') and then ran an external rule's yzm
+  // auto-pass (its manual fallback shows a captcha image and asks the
+  // user to type the code, then POSTs /index.php/ajax/verify_check?type=search).
+  // This module is self-contained and cannot solve a captcha in-rule,
+  // so report blocked='verify' with the browser URL instead of an
+  // empty wall; the top-level search() renders the prompt + link.
+  if(html.indexOf('安全验证')>=0||html.indexOf('verify/index')>=0||html.indexOf('verify_check')>=0||html.indexOf('index.php/verify')>=0){
+    return {items:[],total:0,pages:1,hasNext:false,blocked:'verify',verifyUrl:this.HOST+path};
+  }
   var items=[],seen={};
   var sec=html;
   var si=html.indexOf('sr_lists');
@@ -3132,10 +3151,10 @@ e.setSeg=function(v){return e.setLink([['ysz_seg',String(v)]],1);};
 e.origin=function(b){var m=String(b||'').match(/^(https?:\/\/[^\/]+)/);return m?m[1]:'';};
 e.durl=function(vid){return 'hiker://empty?page=fypage&vid='+e.enc(vid)+'#noHistory#@rule=js:$.require("csdown").detail("yszzq")';};
 e.absPic=function(b,p){if(!p){return '';}if(p.indexOf('http')===0){return p;}var o=e.origin(b);if(p.charAt(0)==='/'){return o+p;}return o+'/'+p;};
-e.kApi=function(url,ms){var t='';try{t=ms?fetch(url,{timeout:ms}):fetch(url);}catch(err){return null;}if(!t){return null;}t=t.replace(/"vod_id":(\d{15,})/g,'"vod_id":"$1"');try{return JSON.parse(t);}catch(err){return null;}};
-e.apiCall=function(si,qs,ms){
+e.kApi=function(url){var t='';try{t=fetch(url);}catch(err){return null;}if(!t){return null;}t=t.replace(/"vod_id":(\d{15,})/g,'"vod_id":"$1"');try{return JSON.parse(t);}catch(err){return null;}};
+e.apiCall=function(si,qs){
   var st=e.SITES[si];if(!st){return null;}
-  function ok(u){var j=e.kApi(u,ms);return (j&&j.code===1)?j:null;}
+  function ok(u){var j=e.kApi(u);return (j&&j.code===1)?j:null;}
   function tryBase(b,k){
     if(k==='jl'||k==='stdp'){return ok(b+'/?'+qs);}
     if(k==='yz'){return ok(b+'?'+qs);}
@@ -3277,9 +3296,7 @@ e.wall=function(d,rows,si){
     var s=(r.si!==undefined&&r.si!==null&&r.si!=='')?parseInt(r.si,10):si;
     var note=r.note||'';
     if(r.type&&note.indexOf(r.type)<0){note=(note?note+' · ':'')+r.type;}
-    var t=r.title||'';
-    if(r.siteName){t='\u3010'+r.siteName+'\u3011'+t;}
-    d.push(e.card({si:s,id:r.id,title:t,pic:r.pic||'',note:note}));
+    d.push(e.card({si:s,id:r.id,title:r.title,pic:r.pic||'',note:note}));
   }
 };
 e.pushSites=function(d,si){
@@ -3488,45 +3505,20 @@ e.fen=function(){
   if(last){out.push(e.footer());}
   setResult(out);
 };
-e.searchSite=function(si,kw,ms,per){
-  var j=e.apiCall(si,'ac=list&wd='+encodeURIComponent(kw)+'&pg=1',ms);
-  if(!j||!j.list||j.list.length===undefined){return null;}
-  var items=[],i,n=Math.min(j.list.length,per||5);
-  for(i=0;i<n;i++){
-    var v=j.list[i];
-    items.push({id:String(v.vod_id),title:v.vod_name||'',type:v.type_name||'',typeId:v.type_id,note:v.vod_remarks||'',pic:'',si:si,siteName:e.SITES[si].n});
-  }
-  if(items.length){
-    var ids=[];
-    for(i=0;i<items.length;i++){ids.push(items[i].id);}
-    var dj=e.apiCall(si,'ac=detail&ids='+ids.join(','),ms);
-    if(dj&&dj.list&&dj.list.length!==undefined){
-      var pm={};
-      for(i=0;i<dj.list.length;i++){pm[String(dj.list[i].vod_id)]=dj.list[i].vod_pic||'';}
-      for(i=0;i<items.length;i++){if(pm[items[i].id]){items[i].pic=e.absPic(e.SITES[si].b,pm[items[i].id]);}}
-    }
-  }
-  return items;
-};
-e.searchAll=function(kw){
-  kw=String(kw||'').trim();
-  var out={items:[],total:0,pages:1,hasNext:false,summary:''};
-  if(!kw){return out;}
-  var maxSites=20,perSite=5,timeoutMs=5000,ok=0,sk=0,i,j;
-  var n=Math.min(e.SITES.length,maxSites);
-  for(i=0;i<n;i++){
-    var r=null;
-    try{r=e.searchSite(i,kw,timeoutMs,perSite);}catch(err){r=null;}
-    if(!r||!r.length){sk++;continue;}
-    ok++;
-    for(j=0;j<r.length;j++){out.items.push(r[j]);}
-  }
-  out.total=out.items.length;
-  out.summary='只搜了前 '+n+' 站（共 '+e.SITES.length+' 站） · '+ok+' 个站有结果 · 跳过 '+sk+' 个站';
-  return out;
+e.searchData=function(kw){
+  kw=String(kw||'').trim();if(!kw){return [];}
+  var si=e.curSite();
+  var res=e.listWithPics(si,'ac=list&wd='+encodeURIComponent(kw)+'&pg=1');
+  if(!res){e.__sd=e.__api||'搜索接口无返回';return [];}
+  for(var i=0;i<res.items.length;i++){res.items[i].si=si;}
+  if(!res.items.length){e.__sd='页面没有匹配项';}else{e.__sd='';}
+  return res.items;
 };
 e.searchFor=function(kw,page){
-  return e.searchAll(kw);
+  var L=e.searchData(kw)||[];
+  var r={items:L,total:L.length,pages:1,hasNext:false};
+  if(!L.length&&e.__sd){r.blocked='empty';}
+  return r;
 };
 e.detailData=function(si,id){
   var j=e.apiCall(si,'ac=detail&ids='+encodeURIComponent(String(id)));

@@ -2583,6 +2583,147 @@ parseCats:function(html){
   }
   return out;
 },
+// ---- sub-categories (filter rows): the list page carries 4 <dl>
+// blocks — 类型 / 年代 / 地区 / 语言 — each holding /ms/ links.
+// An /ms/ URL is a COMPLETE filter address (dash-separated
+// position segments, e.g. /ms/1---剧情--------.html): clicking one
+// jumps straight to it, no composing needed. Anchor text is already
+// Chinese; a URL-encoded segment is decoded as a fallback name.
+// The fetched page marks the selected option with class "current1"
+// (cur). Options are BLOCK-filtered (same table as titles) and
+// deduped per row. The sort row (按时间/按人气/按评分) is NOT in a
+// dl block, so it is not picked up here.
+// Returns [{k:'type'|'year'|'area'|'lang', label:'类型', opts:
+// [{n,url,cur}]}] in page order; [] when no filter rows parse.
+parseFilters:function(html){
+  var rows=[],seenKeys={};
+  var h=String(html||'');
+  var self=this;
+  var KEY={'类型':'type','年代':'year','地区':'area','语言':'lang'};
+  var rx=/<dl\b[^>]*>([\s\S]*?)<\/dl>/g,m;
+  while((m=rx.exec(h))!==null){
+    var blk=m[1];
+    var dtm=blk.match(/<dt[^>]*>([\s\S]*?)<\/dt>/);
+    if(!dtm){continue;}
+    var label=self.clean(dtm[1]).replace(/[:：\s]+$/,'');
+    var key='';
+    for(var k in KEY){if(label.indexOf(k)>=0){key=KEY[k];break;}}
+    if(!key||seenKeys[key]){continue;}
+    seenKeys[key]=1;
+    var opts=[],seen={};
+    var arx=/<a\b([^>]*)href=(["'])([^"']+)\2([^>]*)>([\s\S]*?)<\/a>/g,am;
+    while((am=arx.exec(blk))!==null){
+      var href=am[3];
+      if(href.indexOf('/ms/')<0){continue;}
+      var path=href;
+      var hi=href.indexOf('/ms/');
+      if(hi>=0){path=href.slice(hi);}
+      path=path.split('#')[0].split('?')[0];
+      if(!/^\/ms\/[^\/]+\.html$/.test(path)){continue;}
+      var name=self.clean(am[5]);
+      if(!name){
+        // fallback: decode a Chinese segment out of the URL
+        var seg=path.replace(/^\/ms\//,'').replace(/\.html$/,'');
+        var parts=seg.split('-');
+        for(var pi=0;pi<parts.length;pi++){
+          var dc=parts[pi];
+          try{dc=decodeURIComponent(parts[pi]);}catch(e){}
+          if(dc&&dc!==parts[pi]&&/[\u4e00-\u9fa5]/.test(dc)){name=dc;break;}
+        }
+      }
+      if(!name){continue;}
+      if(self.isBlocked(name)){continue;}
+      if(seen[path]){continue;}
+      seen[path]=1;
+      var cur=/current/.test(am[1]+am[4]);
+      opts.push({n:name,url:path,cur:cur});
+    }
+    if(opts.length){rows.push({k:key,label:label,opts:opts});}
+  }
+  return rows;
+},
+// Split a /ms/ filter URL into its dash segments (after /ms/,
+// before .html), URL-decoded for comparison. Returns null for
+// non-/ms/ URLs.
+msSeg:function(u){
+  var p=String(u||'');
+  var i=p.indexOf('/ms/');
+  if(i<0){return null;}
+  p=p.slice(i+4);
+  p=p.split('#')[0].split('?')[0];
+  p=p.replace(/\.html$/,'');
+  var parts=p.split('-');
+  for(var j=0;j<parts.length;j++){
+    try{parts[j]=decodeURIComponent(parts[j]);}catch(e){}
+  }
+  return parts;
+},
+// Parent /vt/ category for a /ms/ filter address (first segment is
+// the cat id, e.g. /ms/1---... -> /vt/1.html); /vt/ paths and
+// 'fav' pass through unchanged. Used so the category pill stays
+// highlighted while a filter is active.
+parentCat:function(cat){
+  var c=String(cat||'');
+  var m=c.match(/^\/ms\/(\d+)/);
+  if(m){return '/vt/'+m[1]+'.html';}
+  return c;
+},
+// Filter rows (list page, page 1 only): one horizontal scroll row
+// per group — small gray label inline at the head, then cyan
+// sub-pills, then '>' + blank_block (Sd/Hj row construction).
+// Active option, two passes per row so two pills are never
+// highlighted at once: (1) URL equality, else segment equality at
+// the row's dimension (the segment index where a non-base option
+// differs from the row base); the base ("全部") is active when the
+// current URL has no value in that dimension. (2) Only when nothing
+// matched by URL/segment (e.g. a plain /vt/ category page, where no
+// /ms/ option URL can match) fall back to the page's own current1
+// mark (opt.cur). Tapping a pill jumps to that /ms/ address
+// (setCat stores it as the current cat) and refreshes the list.
+pushFilterRows:function(d,filters,curUrl){
+  var rows=filters||[];
+  if(!rows.length){return;}
+  var curSeg=this.msSeg(curUrl);
+  for(var ri=0;ri<rows.length;ri++){
+    var row=rows[ri];
+    var opts=row.opts||[];
+    if(!opts.length){continue;}
+    d.push({title:'‘‘’’<small><font color="#999999">'+this.esc(row.label)+'</font></small>',col_type:'scroll_button',url:'javascript:;',extra:{backgroundColor:'#F2F3F5'}});
+    var base=null;
+    for(var b0=0;b0<opts.length;b0++){if(opts[b0].n==='全部'){base=opts[b0];break;}}
+    if(!base){base=opts[0];}
+    var dim=-1;
+    var bseg=this.msSeg(base.url);
+    for(var bi=0;bi<opts.length;bi++){
+      if(opts[bi]===base){continue;}
+      var oseg=this.msSeg(opts[bi].url);
+      if(oseg&&bseg){
+        for(var si=0;si<oseg.length&&si<bseg.length;si++){
+          if(oseg[si]!==bseg[si]){dim=si;break;}
+        }
+      }
+      if(dim>=0){break;}
+    }
+    var acts=[],anyUrl=false;
+    for(var oi=0;oi<opts.length;oi++){
+      var o=opts[oi];
+      var a=(o.url===curUrl);
+      if(!a&&dim>=0&&curSeg){
+        var oseg2=this.msSeg(o.url);
+        if(oseg2&&oseg2[dim]===curSeg[dim]){a=true;}
+      }
+      acts.push(a);
+      if(a){anyUrl=true;}
+    }
+    for(var oj=0;oj<opts.length;oj++){
+      var o2=opts[oj];
+      var act=acts[oj]||(!anyUrl&&!!o2.cur);
+      d.push(this.pill(o2.n,act,act?'hiker://empty':this.setCat(o2.url),'sub'));
+    }
+    d.push(this.more());
+    d.push({col_type:'blank_block'});
+  }
+},
 // ---- list cards: real container is <ul class="content-list"> ----
 // (verified on the live page via Wayback snapshots 2024-11 / 2025-04:
 // there is NO .pic-list on the real page). Each <li> holds one movie:
@@ -2651,8 +2792,13 @@ parseCards:function(html){
 // /vt/1-5.html; verified on the live page via Wayback snapshots).
 // Max page number from those links + a 下一页 link. The old
 // /page/N.html form is still accepted as a fallback (mock fixtures).
+// /ms/ filter pages page the same dash way (stem + '-<N>.html',
+// e.g. /ms/1---剧情--------2.html — NOT yet verified on a real
+// filtered page): when base is a /ms/ URL, only links starting with
+// that stem + '-<N>.html' count, so year options (…2025.html, no
+// dash before the number) are never mistaken for pages.
 // No pager = 1 page.
-parsePager:function(html){
+parsePager:function(html,base){
   var pages=1,hasNext=false;
   var h=String(html||'');
   var rx=/\/vt\/\d+-(\d+)\.html/g,m;
@@ -2664,6 +2810,14 @@ parsePager:function(html){
   while((m=rx2.exec(h))!==null){
     var n2=parseInt(m[1],10)||1;
     if(n2>pages){pages=n2;}
+  }
+  if(base&&String(base).indexOf('/ms/')===0){
+    var stem=String(base).replace(/\.html$/,'').replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    var rx3=new RegExp(stem+'-(\\d+)\\.html','g');
+    while((m=rx3.exec(h))!==null){
+      var n3=parseInt(m[1],10)||1;
+      if(n3>pages){pages=n3;}
+    }
   }
   if(/下一页/.test(h)){hasNext=true;}
   return {pages:pages,hasNext:hasNext};
@@ -2687,12 +2841,13 @@ toggleCat:function(v){
   refreshPage(false);return 'hiker://empty';
 },
 listFor:function(cat,page){
-  var html=this.qwGet(this.listUrl(cat,page));
-  if(!html){return {blocked:this._blocked||'empty',items:[],cats:[],pages:1,hasNext:false};}
+  var url=this.listUrl(cat,page);
+  var html=this.qwGet(url);
+  if(!html){return {blocked:this._blocked||'empty',items:[],cats:[],pages:1,hasNext:false,filters:[]};}
   var cats=this.parseCats(html);
   var items=this.parseCards(html);
-  var pg=this.parsePager(html);
-  return {items:items,cats:cats,pages:pg.pages,hasNext:pg.hasNext};
+  var pg=this.parsePager(html,url);
+  return {items:items,cats:cats,pages:pg.pages,hasNext:pg.hasNext,filters:this.parseFilters(html)};
 },
 detailUrl:function(id,title,pic,note){
   return 'hiker://empty?page=fypage&id='+encodeURIComponent(id||'')+'&title='+encodeURIComponent(title||'')+'&pic='+encodeURIComponent(pic||'')+'&note='+encodeURIComponent(note||'')+'#noHistory#@rule=js:$.require("csdown").detail("qw")';
@@ -2957,7 +3112,7 @@ home:function(){
     var cat=this.curCat();
     var page=1;try{page=parseInt(MY_PAGE,10)||1;}catch(e){}
     if(cat==='fav'){
-      this.pushTop(d,cat,[]);
+      this.pushTop(d,this.parentCat(cat),[]);
       var list=this.store('qw_fav');
       if(!list.length){d.push({title:'追剧还是空的，长按海报或点详情里的 ♡ 追剧加入',col_type:'text_center_1',url:'javascript:;'});}
       else{this.wall(d,list,cat);}
@@ -2967,7 +3122,7 @@ home:function(){
     }
     var res=this.listFor(cat,page);
     if(!res||res.blocked){
-      this.pushTop(d,cat,res?res.cats:[]);
+      this.pushTop(d,this.parentCat(cat),res?res.cats:[]);
       if(res&&res.blocked==='cf'){
         d.push({title:'七味被站方验证拦住了（Cloudflare），点这里用浏览器打开',col_type:'text_1',url:'web://'+this.HOST+this.listUrl(cat,page)});
       }else{
@@ -2982,7 +3137,11 @@ home:function(){
     else if(typeof res.hasNext!=='undefined'){isLast=!res.hasNext;}
     else{isLast=(res.items.length===0);}
     if(page===1){
-      this.pushTop(d,cat,res.cats||[]);
+      this.pushTop(d,this.parentCat(cat),res.cats||[]);
+      // Sub-category filter rows (page 1 only): 类型/年代/地区/语言,
+      // parsed from this page's own dl blocks; tapping a pill jumps
+      // to that /ms/ address and the list re-fetches from it.
+      if(res.filters&&res.filters.length){this.pushFilterRows(d,res.filters,cat);}
       if(!res.items.length){d.push({title:'这个分类下没有片子，换个分类试试',col_type:'text_center_1',url:'javascript:;'});}
       else{this.wall(d,res.items,cat+'_'+page);}
       if(isLast){d.push(this.footer());}

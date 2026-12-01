@@ -1147,7 +1147,7 @@ pushIntro:function(d,syn,id){
 wall:function(d,rows,prefix){
   for(var i=0;i<rows.length;i++){
     var r=rows[i];
-    if(!r.pic){continue;}
+    if(!r.pic||!r.title){continue;}
     d.push({title:this.esc(r.title),url:this.detailUrl(r.id,r.title,r.pic||'',r.note||''),pic:r.pic||'',desc:r.note||'',col_type:'movie_3_marquee',extra:{id:(prefix||'sd')+'_'+i,longClick:[{title:'❤ 加入追剧',js:$.toString(function(it){return $.require('csdown').Sd.addFav(it);},{id:r.id,title:r.title,pic:r.pic||'',note:r.note||''})}]}});
   }
 },
@@ -2215,7 +2215,7 @@ pushIntro:function(d,syn,id){
 wall:function(d,rows,prefix){
   for(var i=0;i<rows.length;i++){
     var r=rows[i];
-    if(!r.pic){continue;}
+    if(!r.pic||!r.title){continue;}
     d.push({title:this.esc(r.title),url:this.detailUrl(r.id,r.title,r.pic||'',r.note||''),pic:r.pic||'',desc:r.note||'',col_type:'movie_3_marquee',extra:{id:(prefix||'hj')+'_'+i,longClick:[{title:'❤ 加入追剧',js:$.toString(function(it){return $.require('csdown').Hj.addFav(it);},{id:r.id,title:r.title,pic:r.pic||'',note:r.note||''})}]}});
   }
 },
@@ -3101,7 +3101,9 @@ wall:function(d,rows,prefix){
     // for movie_3_marquee rows with pic:''. Skipping keeps the wall
     // going (parseCards already drops pic-less items; this is the
     // second line of defence for search results / fav / history).
-    if(!r.pic){continue;}
+    // Also skip empty titles: a movie_3_marquee card with title:''
+    // throws the same String must not be empty.
+    if(!r.pic||!r.title){continue;}
     d.push({title:this.esc(r.title),url:this.detailUrl(r.id,r.title,r.pic||'',r.note||''),pic:r.pic||'',desc:r.note||'',col_type:'movie_3_marquee',extra:{id:(prefix||'qw')+'_'+i,longClick:[{title:'❤ 加入追剧',js:$.toString(function(it){return $.require('csdown').Qw.addFav(it);},{id:r.id,title:r.title,pic:r.pic||'',note:r.note||''})}]}});
   }
 },
@@ -4764,7 +4766,7 @@ pushIntro:function(d,syn,id){
 wall:function(d,rows,prefix){
   for(var i=0;i<rows.length;i++){
     var r=rows[i];
-    if(!r.pic){continue;}
+    if(!r.pic||!r.title){continue;}
     d.push({title:this.esc(r.title),url:this.detailUrl(r.dir,r.id,r.title,r.pic||'',r.note||''),pic:r.pic||'',desc:r.note||'',col_type:'movie_3_marquee',extra:{id:(prefix||'kz')+'_'+i,longClick:[{title:'❤ 加入追剧',js:$.toString(function(it){return $.require('csdown').Kzzy.addFav(it);},{dir:r.dir,id:r.id,title:r.title,pic:r.pic||'',note:r.note||''})}]}});
   }
 },
@@ -5074,7 +5076,7 @@ function kPack(ep,vid,title,pic){return ep.url+'|||'+vid+'|||'+(ep.name||'')+'||
 function kJArr(key){try{var a=JSON.parse(getMyVar(key,'[]'));return Array.isArray(a)?a:[];}catch(e){return [];}}
 function kJSet(key,arr){try{putMyVar(key,JSON.stringify(arr));}catch(e){}}
 function kMovie3(v){
-  return {title:kEsc(v.title||''),desc:v.latest||'',img:v.cover||'',url:kDetailUrl(v.id),col_type:'movie_3',extra:{id:'ngua_'+v.id,longClick:[{title:'❤ 加入追剧',js:$.toString(function(it){return $.require('csdown').Ngua.addFav(it);},{id:v.id,title:v.title||'',pic:v.cover||'',latest:v.latest||''})}]}};
+  return {title:kEsc(v.title||''),desc:v.latest||'',img:v.cover||'https://gcore.jsdelivr.net/gh/ls125781003/lmtubiao@main/more/200.png',url:kDetailUrl(v.id),col_type:'movie_3',extra:{id:'ngua_'+v.id,longClick:[{title:'❤ 加入追剧',js:$.toString(function(it){return $.require('csdown').Ngua.addFav(it);},{id:v.id,title:v.title||'',pic:v.cover||'',latest:v.latest||''})}]}};
 }
 function kRow(rows,ch){for(var i=0;i<rows.length;i++){if(rows[i].channel===ch){return rows[i];}}return null;}
 function kPill(t,active,url){

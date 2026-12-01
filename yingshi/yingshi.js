@@ -1147,6 +1147,7 @@ pushIntro:function(d,syn,id){
 wall:function(d,rows,prefix){
   for(var i=0;i<rows.length;i++){
     var r=rows[i];
+    if(!r.pic){continue;}
     d.push({title:this.esc(r.title),url:this.detailUrl(r.id,r.title,r.pic||'',r.note||''),pic:r.pic||'',desc:r.note||'',col_type:'movie_3_marquee',extra:{id:(prefix||'sd')+'_'+i,longClick:[{title:'❤ 加入追剧',js:$.toString(function(it){return $.require('csdown').Sd.addFav(it);},{id:r.id,title:r.title,pic:r.pic||'',note:r.note||''})}]}});
   }
 },
@@ -2214,6 +2215,7 @@ pushIntro:function(d,syn,id){
 wall:function(d,rows,prefix){
   for(var i=0;i<rows.length;i++){
     var r=rows[i];
+    if(!r.pic){continue;}
     d.push({title:this.esc(r.title),url:this.detailUrl(r.id,r.title,r.pic||'',r.note||''),pic:r.pic||'',desc:r.note||'',col_type:'movie_3_marquee',extra:{id:(prefix||'hj')+'_'+i,longClick:[{title:'❤ 加入追剧',js:$.toString(function(it){return $.require('csdown').Hj.addFav(it);},{id:r.id,title:r.title,pic:r.pic||'',note:r.note||''})}]}});
   }
 },
@@ -2512,6 +2514,18 @@ qwFetch:function(url){
   try{t=fetch(url);}catch(e){t='';}
   return t;
 },
+// Pick a poster URL from one card's HTML: lazy-load attrs first
+// (data-src / data-original, single or double quotes), then plain src.
+// Returns '' when the card has no usable image at all.
+pickPic:function(c){
+  var m=c.match(/data-src=(["'])([^"']+)\1/);
+  if(m&&m[2]){return m[2];}
+  m=c.match(/data-original=(["'])([^"']+)\1/);
+  if(m&&m[2]){return m[2];}
+  m=c.match(/<img[^>]*src=(["'])([^"']+)\1/);
+  if(m&&m[2]){return m[2];}
+  return '';
+},
 // ---- categories: parsed from the list page nav at runtime ----
 // Nav (original rule selectors): .over-auto > .content dl > a, excluding
 // 首页/留*. hrefs are /vt/{id}.html. Robust: anchor text may contain
@@ -2521,7 +2535,13 @@ qwFetch:function(url){
 // nothing, fall back to scanning the whole page for /vt/ links.
 // Category paths are exactly one segment under /vt/ ending in .html,
 // so /vt/1/page/2.html pager links are never picked up as categories.
-// Dedupe by href.
+// Real pager links are /vt/<cat>-<page>.html (e.g. /vt/1-2.html):
+// they are page numbers, not categories, so they are excluded too
+// (and purely numeric names are dropped as a second line of defence).
+// If nothing parses at all (nav JS-rendered or template changed),
+// fall back to the verified real categories (Wayback snapshots
+// 2024-11 / 2025-04 + the original rule all agree) so the pill row
+// never comes up empty. Dedupe by href.
 parseCats:function(html){
   var out=[],seen={};
   var h=String(html||'');
@@ -2542,6 +2562,8 @@ parseCats:function(html){
       if(hi>=0){path=href.slice(hi);}
       path=path.split('#')[0].split('?')[0];
       if(!/^\/vt\/[^\/#?]+\.html$/.test(path)){continue;}
+      if(/^\/vt\/\d+-\d+\.html$/.test(path)){continue;}
+      if(/^\d+$/.test(name)){continue;}
       if(seen[path]){continue;}
       seen[path]=1;
       out.push({n:name,url:path});
@@ -2550,67 +2572,108 @@ parseCats:function(html){
   var oi=h.indexOf('over-auto');
   if(oi>=0){scan(h.slice(oi));}
   if(!out.length){scan(h);}
+  if(!out.length){
+    out=[
+      {n:'电影',url:'/vt/1.html'},
+      {n:'剧集',url:'/vt/2.html'},
+      {n:'综艺',url:'/vt/3.html'},
+      {n:'动漫',url:'/vt/4.html'},
+      {n:'短剧',url:'/vt/30.html'},
+    ];
+  }
   return out;
 },
-// ---- list cards: .pic-list li ----
-// Card: <a href detail title> + <img src> + <span>note</span>.
-// Detail hrefs are opaque paths (stored as id); category links (/vt/…)
-// are skipped. BLOCK-filtered titles/notes are dropped.
+// ---- list cards: real container is <ul class="content-list"> ----
+// (verified on the live page via Wayback snapshots 2024-11 / 2025-04:
+// there is NO .pic-list on the real page). Each <li> holds one movie:
+// .li-img poster link (title + img) + .li-bottom h3 (title + score
+// span) + .tag. The page also carries a commented-out duplicate of
+// each poster block, so HTML comments are stripped first.
+// Card pic: lazy-load attrs first (pickPic), then plain src.
+// Items with no usable pic are dropped here (a card with pic:'' makes
+// the app throw "String must not be empty"); the wall() guard is the
+// second line of defence. Detail hrefs are opaque paths (stored as
+// id); category links (/vt/…) are skipped. BLOCK-filtered titles/
+// notes are dropped.
 parseCards:function(html){
   var items=[],seen={};
   var h=String(html||'');
   var sec=h;
-  var pi=h.indexOf('pic-list');
-  if(pi>=0){sec=h.slice(pi);}
+  var ci=h.indexOf('content-list');
+  if(ci>=0){
+    sec=h.slice(ci);
+    var ue=sec.indexOf('</ul>');
+    if(ue>=0){sec=sec.slice(0,ue);}
+  }else{
+    var pi=h.indexOf('pic-list');
+    if(pi>=0){sec=h.slice(pi);}
+  }
+  sec=sec.replace(/<!--[\s\S]*?-->/g,'');
   var parts=sec.split('<li');
   for(var i=1;i<parts.length;i++){
     var c=parts[i];
-    var hm=c.match(/href="([^"]+)"/);
+    var hm=c.match(/href=(["'])([^"']+)\1/);
     if(!hm){continue;}
-    var href=hm[1];
+    var href=hm[2];
     if(href.indexOf('/vt/')===0){continue;}
     var path=href;
     if(path.indexOf(this.HOST)===0){path=path.slice(this.HOST.length);}
     path=path.split('#')[0].split('?')[0];
     if(!path||seen[path]){continue;}
     var title='';
-    var tm=c.match(/title="([^"]*)"/);
-    if(tm){title=this.clean(tm[1]);}
+    var tm=c.match(/title=(["'])([^"']*)\1/);
+    if(tm){title=this.clean(tm[2]);}
     if(!title){
       var tm2=c.match(/<a[^>]*>([^<]+)<\/a>/);
       if(tm2){title=this.clean(tm2[1]);}
     }
     if(!title){continue;}
-    var pic='';
-    var pm=c.match(/<img[^>]*src="([^"]+)"/);
-    if(pm){pic=pm[1];}
+    var pic=this.pickPic(c);
+    if(!pic){continue;}
     var note='';
-    var sm=c.match(/<span[^>]*>([^<]*)<\/span>/);
-    if(sm){note=this.clean(sm[1]);}
+    var h3m=c.match(/<h3[^>]*>[\s\S]*?<span[^>]*>([^<]+)<\/span>/);
+    if(h3m){note=this.clean(h3m[1]);}
+    if(!note){
+      var bm=c.match(/bottom2[^>]*>[\s\S]*?<\/i>\s*([^<]+)/);
+      if(bm){note=this.clean(bm[1]);}
+    }
+    if(!note){
+      var sm=c.match(/<span[^>]*>([^<]+)<\/span>/);
+      if(sm){note=this.clean(sm[1]);}
+    }
     if(this.isBlocked(title)||this.isBlocked(note)){continue;}
     seen[path]=1;
     items.push({id:path,title:title,pic:pic,note:note});
   }
   return items;
 },
-// Pager: max /page/N in any href + a 下一页 link. No pager = 1 page.
+// Pager: the real form is /vt/<cat>-<page>.html (e.g. /vt/1-2.html,
+// /vt/1-5.html; verified on the live page via Wayback snapshots).
+// Max page number from those links + a 下一页 link. The old
+// /page/N.html form is still accepted as a fallback (mock fixtures).
+// No pager = 1 page.
 parsePager:function(html){
   var pages=1,hasNext=false;
   var h=String(html||'');
-  var rx=/\/page\/(\d+)\.html/g,m;
+  var rx=/\/vt\/\d+-(\d+)\.html/g,m;
   while((m=rx.exec(h))!==null){
     var n=parseInt(m[1],10)||1;
     if(n>pages){pages=n;}
   }
+  var rx2=/\/page\/(\d+)\.html/g;
+  while((m=rx2.exec(h))!==null){
+    var n2=parseInt(m[1],10)||1;
+    if(n2>pages){pages=n2;}
+  }
   if(/下一页/.test(h)){hasNext=true;}
   return {pages:pages,hasNext:hasNext};
 },
-// List URL: page 1 is the category path itself; later pages append
-// /page/N before .html (original rule's else branch).
+// List URL: page 1 is the category path itself; later pages are
+// /vt/<cat>-<page>.html (real form, e.g. /vt/1.html -> /vt/1-2.html).
 listUrl:function(cat,page){
   var p=String(cat||'/vt/1.html');
   if(p.charAt(0)!=='/'){p='/vt/1.html';}
-  if(page>1){return p.replace(/\.html$/,'/page/'+page+'.html');}
+  if(page>1){return p.replace(/\.html$/,'-'+page+'.html');}
   return p;
 },
 curCat:function(){
@@ -2657,8 +2720,7 @@ detailFor:function(id,title,pic,note){
   var st=ps[0]||'',actor=ps[1]||'',type=ps[2]||'',area=ps[3]||'',rel=ps[4]||'',score=ps[5]||'';
   st=st.replace(/\//g,' ');actor=actor.replace(/\//g,' ');
   if(!p){
-    var im=html.match(/<img[^>]*src="([^"]+)"/);
-    if(im){p=im[1];}
+    p=this.pickPic(html);
   }
   var intro='';
   var sm=html.match(/class="[^"]*sqjj_a[^"]*"[^>]*>([\s\S]*?)<\/(?:p|div)>/);
@@ -2879,6 +2941,12 @@ pushIntro:function(d,syn,id){
 wall:function(d,rows,prefix){
   for(var i=0;i<rows.length;i++){
     var r=rows[i];
+    // Never push a card with an empty pic: the app throws
+    // "java.lang.IllegalArgumentException: String must not be empty"
+    // for movie_3_marquee rows with pic:''. Skipping keeps the wall
+    // going (parseCards already drops pic-less items; this is the
+    // second line of defence for search results / fav / history).
+    if(!r.pic){continue;}
     d.push({title:this.esc(r.title),url:this.detailUrl(r.id,r.title,r.pic||'',r.note||''),pic:r.pic||'',desc:r.note||'',col_type:'movie_3_marquee',extra:{id:(prefix||'qw')+'_'+i,longClick:[{title:'❤ 加入追剧',js:$.toString(function(it){return $.require('csdown').Qw.addFav(it);},{id:r.id,title:r.title,pic:r.pic||'',note:r.note||''})}]}});
   }
 },
@@ -3009,9 +3077,7 @@ searchFor:function(kw,page){
     var tm=c.match(/<h3[^>]*>([^<]*)<\/h3>/);
     if(tm){title=this.clean(tm[1]);}
     if(!title){continue;}
-    var pic='';
-    var pm=c.match(/<img[^>]*src="([^"]+)"/);
-    if(pm){pic=pm[1];}
+    var pic=this.pickPic(c);
     var note='';
     var nm=c.match(/class="[^"]*\bint\b[^"]*"[^>]*>([^<]*)</);
     if(nm){note=this.clean(nm[1]);}
@@ -4539,6 +4605,7 @@ pushIntro:function(d,syn,id){
 wall:function(d,rows,prefix){
   for(var i=0;i<rows.length;i++){
     var r=rows[i];
+    if(!r.pic){continue;}
     d.push({title:this.esc(r.title),url:this.detailUrl(r.dir,r.id,r.title,r.pic||'',r.note||''),pic:r.pic||'',desc:r.note||'',col_type:'movie_3_marquee',extra:{id:(prefix||'kz')+'_'+i,longClick:[{title:'❤ 加入追剧',js:$.toString(function(it){return $.require('csdown').Kzzy.addFav(it);},{dir:r.dir,id:r.id,title:r.title,pic:r.pic||'',note:r.note||''})}]}});
   }
 },

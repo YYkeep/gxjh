@@ -143,6 +143,10 @@ const csdown = {
         if (key === 'ngua') { return this.Ngua.detail(); }
         return this.Sd.detail();
     },
+    autoDetail: function() {
+        var k = this.qs('site') || 'sd';
+        return this.detail(k);
+    },
     resPage: function(key) {
         if (key === 'hj') { return this.Hj.resPage(); }
         if (key === 'kz') { return this.Kzzy.resPage(); }
@@ -987,7 +991,7 @@ searchFor:function(kw,page){
   return {items:items,total:items.length,pages:pg.pages,hasNext:pg.hasNext};
 },
 detailUrl:function(id,title,pic,note){
-  return 'hiker://empty?page=fypage&id='+encodeURIComponent(id||'')+'&title='+encodeURIComponent(title||'')+'&pic='+encodeURIComponent(pic||'')+'&note='+encodeURIComponent(note||'')+'#noHistory#@rule=js:$.require("csdown").detail("sd")';
+  return 'hiker://empty?page=fypage&id='+encodeURIComponent(id||'')+'&title='+encodeURIComponent(title||'')+'&pic='+encodeURIComponent(pic||'')+'&note='+encodeURIComponent(note||'')+'&site=sd#noHistory#@rule=js:$.require("csdown").detail("sd")';
 },
 resUrl:function(id,idx,title,pic){
   return 'hiker://empty?page=fypage&id='+encodeURIComponent(id||'')+'&idx='+idx+'&title='+encodeURIComponent(title||'')+'&pic='+encodeURIComponent(pic||'')+'#noHistory#@rule=js:$.require("csdown").resPage("sd")';
@@ -2041,7 +2045,7 @@ searchFor:function(kw,page){
   return {items:items,total:items.length,pages:pg.pages,hasNext:pg.hasNext};
 },
 detailUrl:function(id,title,pic,note){
-  return 'hiker://empty?page=fypage&id='+encodeURIComponent(id||'')+'&title='+encodeURIComponent(title||'')+'&pic='+encodeURIComponent(pic||'')+'&note='+encodeURIComponent(note||'')+'#noHistory#@rule=js:$.require("csdown").detail("hj")';
+  return 'hiker://empty?page=fypage&id='+encodeURIComponent(id||'')+'&title='+encodeURIComponent(title||'')+'&pic='+encodeURIComponent(pic||'')+'&note='+encodeURIComponent(note||'')+'&site=hj#noHistory#@rule=js:$.require("csdown").detail("hj")';
 },
 resUrl:function(id,idx,title,pic){
   return 'hiker://empty?page=fypage&id='+encodeURIComponent(id||'')+'&idx='+idx+'&title='+encodeURIComponent(title||'')+'&pic='+encodeURIComponent(pic||'')+'#noHistory#@rule=js:$.require("csdown").resPage("hj")';
@@ -2850,7 +2854,7 @@ listFor:function(cat,page){
   return {items:items,cats:cats,pages:pg.pages,hasNext:pg.hasNext,filters:this.parseFilters(html)};
 },
 detailUrl:function(id,title,pic,note){
-  return 'hiker://empty?page=fypage&id='+encodeURIComponent(id||'')+'&title='+encodeURIComponent(title||'')+'&pic='+encodeURIComponent(pic||'')+'&note='+encodeURIComponent(note||'')+'#noHistory#@rule=js:$.require("csdown").detail("qw")';
+  return 'hiker://empty?page=fypage&id='+encodeURIComponent(id||'')+'&title='+encodeURIComponent(title||'')+'&pic='+encodeURIComponent(pic||'')+'&note='+encodeURIComponent(note||'')+'&site=qw#noHistory#@rule=js:$.require("csdown").detail("qw")';
 },
 detailPageUrl:function(id){return this.absUrl(id);},
 // ---- detail parsing (original rule selectors) ----
@@ -4576,7 +4580,7 @@ detailFor:function(dir,id,title,pic,note){
   return {title:title,pic:pic,note:note,badges:badges,infos:infos,actor:actor,intro:intro,seasons:seasons,meta:meta,res:res};
 },
 detailUrl:function(dir,id,title,pic,note){
-  return 'hiker://empty?page=fypage&dir='+encodeURIComponent(dir||'')+'&id='+encodeURIComponent(id||'')+'&title='+encodeURIComponent(title||'')+'&pic='+encodeURIComponent(pic||'')+'&note='+encodeURIComponent(note||'')+'#noHistory#@rule=js:$.require("csdown").detail("kz")';
+  return 'hiker://empty?page=fypage&dir='+encodeURIComponent(dir||'')+'&id='+encodeURIComponent(id||'')+'&title='+encodeURIComponent(title||'')+'&pic='+encodeURIComponent(pic||'')+'&note='+encodeURIComponent(note||'')+'&site=kz#noHistory#@rule=js:$.require("csdown").detail("kz")';
 },
 resUrl:function(dir,id,type,idx,title,pic){
   return 'hiker://empty?page=fypage&dir='+encodeURIComponent(dir||'')+'&id='+encodeURIComponent(id||'')+'&type='+type+'&idx='+idx+'&title='+encodeURIComponent(title||'')+'&pic='+encodeURIComponent(pic||'')+'#noHistory#@rule=js:$.require("csdown").resPage("kz")';
